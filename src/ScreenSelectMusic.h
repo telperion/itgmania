@@ -158,7 +158,7 @@ protected:
 	bool			m_bSelectIsDown[NUM_PLAYERS];
 	bool			m_bAcceptSelectRelease[NUM_PLAYERS];
 
-	Slap::SlapSpectrogramCache	m_SpectrogramBanner;
+	Slap::SlapSpectrogramFull	m_SpectrogramBanner;
 
 	RageSound		m_soundStart;
 	RageSound		m_soundDifficultyEasier;

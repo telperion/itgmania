@@ -19,6 +19,7 @@
 #include "GameplayAssist.h"
 #include "AutoKeysounds.h"
 #include "EnumHelper.h"
+#include "SlapVisualInterfaces.h"
 
 #include <map>
 #include <vector>
@@ -370,6 +371,14 @@ protected:
 	Song m_SongLastSave;
 	std::vector<Steps> m_vStepsLastSave;
 
+	// Spectrogram hints
+	Slap::SlapSpectrogramAtlas m_spectrogramAtlas;
+	std::vector<Sprite> m_sprSpectrogramHints;
+	Sprite m_sprSpectrogramLOD;
+	bool m_bShowSpectrogramHints;
+	static RageColor GetSnapColor(int row);
+	void UpdateSpectrogramHints();
+	void ReloadSpectrogramAudio();
 
 // for MODE_RECORD
 	NoteField		m_NoteFieldRecord;

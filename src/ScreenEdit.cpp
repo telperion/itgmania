@@ -1513,6 +1513,23 @@ void ScreenEdit::Init()
 	m_NoteFieldEdit.SetZoom( SCREEN_HEIGHT/480*0.5 );
 	m_NoteFieldEdit.Init( &m_PlayerStateEdit, PLAYER_HEIGHT*2, false );
 	m_NoteFieldEdit.Load( &m_NoteDataEdit, -240, 850 );
+
+	// Initialize spectrogram hints
+	// TODO: if I instantiate these here in ::Init(), will I make duplicates?
+	m_spectrogramAtlas.LoadMusic(m_pSteps->GetMusicPath());
+	m_sprSpectrogramHints.resize(m_spectrogramAtlas.GetNumSlots());
+	for (int i = 0; i < m_spectrogramAtlas.GetNumSlots(); i++) {
+		m_sprSpectrogramHints[i].SetName(ssprintf("SpectrogramHint%03i", i));
+		m_sprSpectrogramHints[i].SetZ(1000);
+		m_sprSpectrogramHints[i].SetZoom(1.0f);
+		m_sprSpectrogramHints[i].SetDiffuse(RageColor(1,1,1,1));
+		m_sprSpectrogramHints[i].SetVisible(false);
+		m_sprSpectrogramHints[i].Load(m_spectrogramAtlas.GetTexture()->GetID());
+		m_NoteFieldEdit.AddChild(&m_sprSpectrogramHints[i]);
+	}
+	m_sprSpectrogramLOD.SetVisible(false);
+	m_NoteFieldEdit.AddChild(&m_sprSpectrogramLOD);
+
 	this->AddChild( &m_NoteFieldEdit );
 
 	m_NoteDataRecord.SetNumTracks( m_NoteDataEdit.GetNumTracks() );
@@ -1808,6 +1825,8 @@ void ScreenEdit::Update( float fDeltaTime )
 	else
 		fapproach( m_fTrailingBeat, GetBeat(),
 			std::abs(fDelta) * fDeltaTime*5 );
+
+	UpdateSpectrogramHints();
 
 	PlayTicks();
 }
@@ -2199,6 +2218,7 @@ bool ScreenEdit::InputEdit( const InputEventPlus &input, EditButton EditB )
 				SetDirty( true );
 				SaveUndo();
 				m_NoteDataEdit.SetTapNote( iCol, iHeadRow, TAP_EMPTY );
+				m_spectrogramAtlas.Invalidate(iSongIndex);
 				// Don't CheckNumberOfNotesAndUndo.  We don't want to revert any change that removes notes.
 			}
 			else if( m_NoteDataEdit.GetTapNote(iCol, iSongIndex).type != TapNoteType_Empty )
@@ -2207,6 +2227,7 @@ bool ScreenEdit::InputEdit( const InputEventPlus &input, EditButton EditB )
 				SetDirty( true );
 				SaveUndo();
 				m_NoteDataEdit.SetTapNote( iCol, iSongIndex, TAP_EMPTY );
+				m_spectrogramAtlas.Invalidate(iSongIndex);
 				// Don't CheckNumberOfNotesAndUndo.  We don't want to revert any change that removes notes.
 			}
 			else if( EditIsBeingPressed(EDIT_BUTTON_LAY_TAP_ATTACK) )
@@ -2222,6 +2243,7 @@ bool ScreenEdit::InputEdit( const InputEventPlus &input, EditButton EditB )
 				TapNote tn = m_selectedTap;
 				tn.pn = m_InputPlayerNumber;
 				m_NoteDataEdit.SetTapNote(iCol, iSongIndex, tn );
+				m_spectrogramAtlas.Invalidate(iSongIndex);
 				CheckNumberOfNotesAndUndo();
 			}
 		}
@@ -2536,6 +2558,8 @@ bool ScreenEdit::InputEdit( const InputEventPlus &input, EditButton EditB )
 			m_pSoundMusic = m_AutoKeysounds.GetSound();
 
 			ScrollTo( GetAppropriateTiming().GetBeatFromElapsedTime(curSecond) );
+
+			ReloadSpectrogramAudio();
 		}
 		return true;
 	case EDIT_BUTTON_BPM_UP:
@@ -3835,6 +3859,7 @@ void ScreenEdit::HandleScreenMessage( const ScreenMessage SM )
 		// Reload the music because it just changed. -Kyz
 		m_AutoKeysounds.FinishLoading();
 		m_pSoundMusic = m_AutoKeysounds.GetSound();
+		ReloadSpectrogramAudio();
 	}
 	else if( SM == SM_BackFromBGChange )
 	{
@@ -6222,6 +6247,151 @@ void ScreenEdit::RevertFromDisk()
 	CopyToLastSave();
 	SetDirty( false );
 	SONGMAN->Invalidate( GAMESTATE->m_pCurSong );
+}
+
+RageColor ScreenEdit::GetSnapColor(int row)
+{
+	// TODO: temporary until I can borrow SnapDisplay's texture.
+	auto note_type = GetNoteType(row);
+	switch (note_type)
+	{
+		case NOTE_TYPE_4TH:
+			return RageColor(1,0,0,1);
+		case NOTE_TYPE_8TH:
+			return RageColor(0,0,1,1);
+		case NOTE_TYPE_12TH:
+			return RageColor(1,0,1,1);
+		case NOTE_TYPE_16TH:
+			return RageColor(0,1,0,1);
+		case NOTE_TYPE_24TH:
+			return RageColor(1,0.3,0.7,1);
+		case NOTE_TYPE_32ND:
+			return RageColor(1,1,0,1);
+		case NOTE_TYPE_48TH:
+			return RageColor(1,0.5,1,1);
+		case NOTE_TYPE_64TH:
+			return RageColor(0.5,1,1,1);
+		case NOTE_TYPE_192ND:
+			return RageColor(0.5,1,0.8,1);
+		default:
+			return RageColor(1,1,1,1);
+	}
+}
+
+void ScreenEdit::UpdateSpectrogramHints()
+{
+	bool bShowSpectrogramHints = false;
+	bool bShowSpectrogramLOD = false;
+
+	if (false /* !m_bShowSpectrogramHints */)
+	{
+		bShowSpectrogramHints = false;
+		bShowSpectrogramLOD = false;
+	}
+	else if (false /* useLODMode */)
+	{
+		bShowSpectrogramHints = false;
+		bShowSpectrogramLOD = true;
+	}
+	else
+	{
+		bShowSpectrogramHints = true;
+		bShowSpectrogramLOD = false;
+	}
+
+	std::vector<bool> slotUsed(m_spectrogramAtlas.GetNumSlots(), false);
+	if (bShowSpectrogramHints)
+	{
+		const PlayerState* ps = m_NoteFieldEdit.GetPlayerState();
+		const PlayerOptions& po = ps->m_PlayerOptions.GetCurrent();
+		float fScrollSpeed = po.m_fScrollSpeed;
+		if(po.m_fTimeSpacing > 0)
+		{
+			fScrollSpeed = 4;
+		}
+		else if(po.m_fMaxScrollBPM != 0)
+		{
+			fScrollSpeed= po.m_fMaxScrollBPM / ps->m_fReadBPM;
+		}
+
+		int firstRow = 0;
+		int lastRow = 0;
+		m_NoteFieldEdit.GetVisibleNoteRowRange(firstRow, lastRow);
+
+		FOREACH_NONEMPTY_ROW_ALL_TRACKS_RANGE( m_NoteDataEdit, r, firstRow, lastRow )
+		{
+			auto beat = NoteRowToBeat(r);
+			auto center = GetAppropriateTiming().GetElapsedTimeFromBeat(beat);
+
+			// Align with the beat bar, not the note itself.
+			auto fXPos = (m_NoteFieldEdit.GetWidth(true) - ARROW_SIZE) * 0.5f;
+			auto fYOffset = ArrowEffects::GetYOffset(ps, 0, beat) - ArrowEffects::GetYOffset(ps, 0, GAMESTATE->m_pPlayerState[main_player_]->m_Position.m_fSongBeat);
+			auto fYPos = ArrowEffects::GetYPos(ps, 0, fYOffset * fScrollSpeed, PLAYER_HEIGHT * 2.0f);
+			// TODO: confirm this is the right method to get fYReverseOffsetPixels
+			auto fZoom = ArrowEffects::GetZoom(ps, 0, beat);
+			LOG->Info("beat: %i, fXPos: %f, fYPos: %f, fZoom: %f", beat, fXPos, fYPos, fZoom);
+
+			auto color = GetSnapColor(r);
+
+			auto slot = m_spectrogramAtlas.Update(r, center);
+			auto hint = &m_sprSpectrogramHints[slot];
+			
+			if (slot != -1)
+			{
+				hint->SetVisible(true);
+				hint->SetCustomImageRect(m_spectrogramAtlas.GetUVRect(r));
+				hint->SetXY(fXPos, fYPos);
+				hint->ZoomTo(ARROW_SIZE * fZoom, ARROW_SIZE * fZoom);
+				hint->SetDiffuse(color);
+				slotUsed[slot] = true;
+			}
+		}
+	}
+
+	// Only show spectrogram hints for slots we filled.
+	for (int i = 0; i < slotUsed.size(); i++)
+	{
+		if (!slotUsed[i])
+		{
+			auto hint = &m_sprSpectrogramHints[i];
+			hint->SetVisible(false);
+		}
+	}
+
+	if (bShowSpectrogramLOD)
+	{
+	}
+	else
+	{
+		m_sprSpectrogramLOD.SetVisible(false);
+		return;
+	}
+}
+
+void ScreenEdit::ReloadSpectrogramAudio()
+{
+	RString sPath = m_pSteps->GetMusicPath();
+	if (sPath.empty())
+	{
+		LOG->Warn("No music path for steps");
+		return;
+	}
+	if (sPath == m_spectrogramAtlas.GetFilename())
+	{
+		LOG->Warn("Spectrogram audio already loaded for %s", sPath.c_str());
+		return;
+	}
+	if (!m_spectrogramAtlas.LoadMusic(sPath))
+	{
+		LOG->Warn("Failed to load spectrogram audio for %s", sPath.c_str());
+		return;
+	}
+
+	m_spectrogramAtlas.Refresh();
+	for (auto& hint : m_sprSpectrogramHints)
+	{
+		hint.Load(m_spectrogramAtlas.GetTexture()->GetID());
+	}
 }
 
 void ScreenEdit::SaveUndo()

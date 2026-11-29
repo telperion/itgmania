@@ -339,6 +339,7 @@ void ScreenSelectMusic::CheckBackgroundRequests( bool bForce )
 		Song* pSong = m_MusicWheel.GetSelectedSong();
 		if (pSong) {
 			m_SpectrogramBanner.LoadMusic(pSong->GetPreviewMusicPath());
+			m_SpectrogramBanner.Refresh();
 			m_SpectrogramBanner.Update(
 				pSong->GetPreviewStartSeconds(), 
 				pSong->GetPreviewStartSeconds() + m_fSampleLengthSeconds,

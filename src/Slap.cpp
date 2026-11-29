@@ -28,6 +28,29 @@ namespace Slap {
         return 0xFFFFFFFF;
     }
 
+    constexpr float _ALPHA_THRESHOLD = 0.35;
+    uint32_t alphamap(float v) {
+        // High energy areas are white.
+        // Low energy areas are first darker, then more transparent.
+        if (v < 0.0f) {
+            return 0x00999999;
+        }
+        if (v < _ALPHA_THRESHOLD) {
+            return (
+                0x00333333 +
+                (int(0xFF * v / _ALPHA_THRESHOLD) << 24) +
+                (int(0x66 * v / _ALPHA_THRESHOLD) * 0x010101)
+            );
+        }
+        if (v < 1.0f) {
+            return (
+                0xFF999999 +
+                (int(0x66 * (v - _ALPHA_THRESHOLD) / (1.0f - _ALPHA_THRESHOLD)) * 0x010101)
+            );
+        }
+        return 0xFFFFFFFF;
+    }
+
 
     void preload_for_fft(
         AudioResult &result,

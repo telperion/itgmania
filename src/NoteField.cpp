@@ -118,6 +118,17 @@ void NoteField::SetBeatBarsAlpha(float measure, float fourth, float eighth, floa
 	m_fBar16thAlpha = sixteenth;
 }
 
+void NoteField::GetVisibleNoteRowRange(int& fFirstRow, int& fLastRow)
+{
+	fFirstRow = m_FieldRenderArgs.first_row;
+	fLastRow = m_FieldRenderArgs.last_row;
+}
+
+bool NoteField::IsNoteRowOnScreen(int iRow, int iCol)
+{
+	return IsOnScreen(NoteRowToBeat(iRow), iCol, m_iDrawDistanceAfterTargetsPixels, m_iDrawDistanceBeforeTargetsPixels);
+}
+
 void NoteField::CacheNoteSkin( const RString &sNoteSkin_ )
 {
 	RString sNoteSkinLower = sNoteSkin_;
@@ -385,7 +396,7 @@ void NoteField::Update( float fDeltaTime )
 		NoteDisplay::Update( fDeltaTime );
 }
 
-float NoteField::GetWidth() const
+float NoteField::GetWidth(bool extendForHints) const
 {
 	const Style* pStyle = GAMESTATE->GetCurrentStyle(m_pPlayerState->m_PlayerNumber);
 	float fMinX, fMaxX;
@@ -393,7 +404,7 @@ float NoteField::GetWidth() const
 	pStyle->GetMinAndMaxColX( m_pPlayerState->m_PlayerNumber, fMinX, fMaxX );
 
 	const float fYZoom	= ArrowEffects::GetZoom( m_pPlayerState, 0, 0 );
-	return (fMaxX - fMinX + ARROW_SIZE) * fYZoom;
+	return (fMaxX - fMinX + ARROW_SIZE * (extendForHints ? 3 : 1)) * fYZoom;
 }
 
 void NoteField::DrawBeatBar( const float fBeat, BeatBarType type, int iMeasureIndex )
@@ -443,7 +454,7 @@ void NoteField::DrawBeatBar( const float fBeat, BeatBarType type, int iMeasureIn
 		CLAMP( fAlpha, 0, 1 );
 	}
 
-	float fWidth = GetWidth();
+	float fWidth = GetWidth(true /* bShowSpectrogramHints */);
 	float fFrameWidth = m_sprBeatBars.GetUnzoomedWidth();
 
 	m_sprBeatBars.SetX( 0 );
@@ -821,6 +832,12 @@ void NoteField::DrawPrimitives()
 	FOREACH_TimingSegmentType( tst )
 		segs[tst] = &(pTiming->GetTimingSegments(tst));
 
+	// Draw spectrogram hints
+	if ( GAMESTATE->IsEditing() ) // && m_bShowSpectrogramHints)
+	{
+		DrawSpectrogramHints();
+	}
+
 	// Draw beat bars
 	if( ( GAMESTATE->IsEditing() || m_bShowBeatBars ) && pTiming != nullptr )
 	{
@@ -1084,6 +1101,15 @@ void NoteField::DrawBoardPrimitive()
 	m_drawing_board_primitive= true;
 	Draw();
 	m_drawing_board_primitive= false;
+}
+
+void NoteField::DrawSpectrogramHints()
+{
+	for (const auto& subactor : m_SubActors) {
+		if (BeginsWith(subactor->GetName(), "Spectrogram")) {
+			subactor->Draw();
+		}
+	}
 }
 
 void NoteField::FadeToFail()

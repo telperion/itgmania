@@ -26,6 +26,7 @@ public:
 	virtual void DrawPrimitives();
 	void CalcPixelsBeforeAndAfterTargets();
 	void DrawBoardPrimitive();
+	void DrawSpectrogramHints();
 
 	virtual void Init( const PlayerState* pPlayerState, float fYReverseOffsetPixels, bool use_states_zoom= true );
 	virtual void Load(
@@ -71,6 +72,10 @@ public:
 	bool GetBeatBars();
 	void SetBeatBarsAlpha(float measure, float fourth, float eighth, float sixteenth);
 
+	void GetVisibleNoteRowRange(int& fFirstRow, int& fLastRow);
+	bool IsNoteRowOnScreen(int iRow, int iCol);
+	float GetWidth(bool extendForHints = false) const;
+
 protected:
 	void CacheNoteSkin( const RString &sNoteSkin );
 	void UncacheNoteSkin( const RString &sNoteSkin );
@@ -91,7 +96,6 @@ protected:
 		const float horiz_align, const RageColor& color, const RageColor& glow);
 	void DrawAttackText(const float beat, const Attack &attack, const RageColor& glow);
 	void DrawBGChangeText(const float beat, const RString new_bg_name, const RageColor& glow);
-	float GetWidth() const;
 
 	const NoteData *m_pNoteData;
 

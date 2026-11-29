@@ -17,6 +17,7 @@ namespace Slap {
     using LocalResponse = std::vector<float>;
 
     uint32_t heatmap(float v);
+    uint32_t alphamap(float v);
 
     struct AudioResult {
         Signal signal;
