@@ -6328,20 +6328,22 @@ void ScreenEdit::UpdateSpectrogramHints()
 			auto fYOffset = ArrowEffects::GetYOffset(ps, 0, beat) - ArrowEffects::GetYOffset(ps, 0, GAMESTATE->m_pPlayerState[main_player_]->m_Position.m_fSongBeat);
 			auto fYPos = ArrowEffects::GetYPos(ps, 0, fYOffset * fScrollSpeed, PLAYER_HEIGHT * 2.0f);
 			// TODO: confirm this is the right method to get fYReverseOffsetPixels
-			auto fZoom = ArrowEffects::GetZoom(ps, 0, beat);
-			LOG->Info("beat: %i, fXPos: %f, fYPos: %f, fZoom: %f", beat, fXPos, fYPos, fZoom);
+			// auto fZoom = ArrowEffects::GetZoom(ps, 0, beat);
+			auto fZoom = 1.0f;
+			// LOG->Info("beat: %i, fXPos: %f, fYPos: %f, fZoom: %f", beat, fXPos, fYPos, fZoom);
 
 			auto color = GetSnapColor(r);
 
 			auto slot = m_spectrogramAtlas.Update(r, center);
 			auto hint = &m_sprSpectrogramHints[slot];
-			
+
 			if (slot != -1)
 			{
 				hint->SetVisible(true);
 				hint->SetCustomImageRect(m_spectrogramAtlas.GetUVRect(r));
 				hint->SetXY(fXPos, fYPos);
-				hint->ZoomTo(ARROW_SIZE * fZoom, ARROW_SIZE * fZoom);
+				hint->ZoomTo(ARROW_SIZE * fZoom, -ARROW_SIZE * fZoom);
+				hint->SetRotationZ(90.0f);
 				hint->SetDiffuse(color);
 				slotUsed[slot] = true;
 			}

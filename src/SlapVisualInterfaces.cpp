@@ -348,10 +348,10 @@ namespace Slap {
 
         if (has(note_row)) {
             slot_index = get(note_row);
-            LOG->Info("Reusing slot %i for note row %i", slot_index, note_row);
+            // LOG->Info("Reusing slot %i for note row %i", slot_index, note_row);
         }
         else {
-            auto spectrogram_data = spectrogram(m_fft, start, end, m_stepSeconds, heatmap, false, true);
+            auto spectrogram_data = spectrogram(m_fft, start, end, m_stepSeconds, alphamap, false, true);
             if (spectrogram_data == nullptr) {
                 LOG->Warn("Failed to generate spectrogram for range %f-%f with step %f", start, end, m_stepSeconds);
                 return -1;
@@ -364,9 +364,7 @@ namespace Slap {
                 m_texture->SetSpectrogram(spectrogram_data, -1);
                 m_newMusicLoaded = false;
             }
-            else {
-                m_texture->SetSpectrogram(spectrogram_data, slot_index);
-            }
+            m_texture->SetSpectrogram(spectrogram_data, slot_index);
         }
         return slot_index;
     }
